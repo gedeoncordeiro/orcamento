@@ -23,9 +23,11 @@ class Empresa:
         self.logo_path = None
 
 class Cliente:
-    def __init__(self, nome="", documento=""):
+    def __init__(self, nome="", documento="", endereco="", telefone=""):
         self.nome = nome
         self.documento = documento
+        self.endereco = endereco
+        self.telefone = telefone
 
 class ItemOrcamento:
     def __init__(self, descricao, preco, quantidade):
@@ -47,8 +49,10 @@ class SistemaOrcamentos:
         self.empresa = Empresa()
         self.cliente_atual = Cliente()
         self.itens = []
+        self.clientes_salvos = []
         
         self.carregar_dados()
+        self.carregar_clientes()
         self.criar_interface()
         
         # Configurar responsividade ao redimensionar
@@ -56,14 +60,17 @@ class SistemaOrcamentos:
     
     def on_resize(self, event=None):
         """Ajusta elementos quando a janela é redimensionada"""
-        # Atualizar visualização se necessário
         if hasattr(self, 'resumo_text'):
             self.atualizar_visualizacao()
     
     def criar_interface(self):
+        # Frame principal
+        main_frame = ctk.CTkFrame(self.root)
+        main_frame.pack(fill='both', expand=True, padx=20, pady=(20, 10))
+        
         # Criar notebook (abas) customizado
-        self.tabview = ctk.CTkTabview(self.root)
-        self.tabview.pack(fill='both', expand=True, padx=20, pady=20)
+        self.tabview = ctk.CTkTabview(main_frame)
+        self.tabview.pack(fill='both', expand=True)
         
         # Adicionar abas
         self.tabview.add("Configuração da Empresa")
@@ -75,6 +82,19 @@ class SistemaOrcamentos:
         self.criar_aba_cliente()
         self.criar_aba_itens()
         self.criar_aba_visualizar()
+        
+        # Rodapé com informações do desenvolvedor
+        footer_frame = ctk.CTkFrame(self.root, height=40, fg_color="transparent")
+        footer_frame.pack(side='bottom', fill='x', padx=20, pady=(0, 10))
+        
+        footer_text = "Desenvolvido por: Gedeon Cordeiro | Instagram: @gedeoncordeiro"
+        footer_label = ctk.CTkLabel(
+            footer_frame, 
+            text=footer_text, 
+            font=("Arial", 11, "italic"),
+            text_color="gray"
+        )
+        footer_label.pack(pady=5)
     
     def criar_aba_empresa(self):
         frame = self.tabview.tab("Configuração da Empresa")
@@ -142,6 +162,7 @@ class SistemaOrcamentos:
         # Configurar grid responsivo
         campos_frame.grid_columnconfigure(1, weight=1)
         
+        # Campos do cliente
         ctk.CTkLabel(campos_frame, text="Nome do Cliente:", font=("Arial", 14)).grid(row=0, column=0, sticky='w', pady=10, padx=20)
         self.cliente_nome_entry = ctk.CTkEntry(campos_frame, width=400, font=("Arial", 13))
         self.cliente_nome_entry.grid(row=0, column=1, sticky='ew', pady=10, padx=20)
@@ -150,9 +171,52 @@ class SistemaOrcamentos:
         self.cliente_doc_entry = ctk.CTkEntry(campos_frame, width=400, font=("Arial", 13))
         self.cliente_doc_entry.grid(row=1, column=1, sticky='ew', pady=10, padx=20)
         
-        # Botão Limpar
-        btn_limpar = ctk.CTkButton(frame, text="Limpar Campos", command=self.limpar_cliente, width=150, height=35)
-        btn_limpar.pack(pady=20)
+        ctk.CTkLabel(campos_frame, text="Endereço:", font=("Arial", 14)).grid(row=2, column=0, sticky='w', pady=10, padx=20)
+        self.cliente_endereco_entry = ctk.CTkEntry(campos_frame, width=400, font=("Arial", 13))
+        self.cliente_endereco_entry.grid(row=2, column=1, sticky='ew', pady=10, padx=20)
+        
+        ctk.CTkLabel(campos_frame, text="Telefone:", font=("Arial", 14)).grid(row=3, column=0, sticky='w', pady=10, padx=20)
+        self.cliente_telefone_entry = ctk.CTkEntry(campos_frame, width=400, font=("Arial", 13))
+        self.cliente_telefone_entry.grid(row=3, column=1, sticky='ew', pady=10, padx=20)
+        
+        # Frame para botões
+        botoes_frame = ctk.CTkFrame(frame)
+        botoes_frame.pack(pady=20)
+        
+        btn_salvar_cliente = ctk.CTkButton(botoes_frame, text="Salvar Cliente", command=self.salvar_cliente, width=150, height=35, fg_color="green")
+        btn_salvar_cliente.pack(side='left', padx=10)
+        
+        btn_limpar = ctk.CTkButton(botoes_frame, text="Limpar Campos", command=self.limpar_cliente, width=150, height=35)
+        btn_limpar.pack(side='left', padx=10)
+        
+        # Lista de clientes salvos
+        ctk.CTkLabel(frame, text="Clientes Salvos:", font=("Arial", 16, "bold")).pack(pady=(20,10))
+        
+        # Frame para lista de clientes
+        list_frame = ctk.CTkFrame(frame)
+        list_frame.pack(pady=10, padx=40, fill='both', expand=True)
+        
+        from tkinter import ttk
+        columns = ('Nome', 'CPF/CNPJ', 'Telefone', 'Endereço')
+        self.tree_clientes = ttk.Treeview(list_frame, columns=columns, show='headings', height=6)
+        
+        for col in columns:
+            self.tree_clientes.heading(col, text=col)
+            self.tree_clientes.column(col, width=200)
+        
+        self.tree_clientes.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(list_frame, orient='vertical', command=self.tree_clientes.yview)
+        scrollbar.pack(side='right', fill='y')
+        self.tree_clientes.configure(yscrollcommand=scrollbar.set)
+        
+        # Botão carregar cliente selecionado
+        btn_carregar = ctk.CTkButton(frame, text="Carregar Cliente Selecionado", command=self.carregar_cliente_selecionado, width=200, height=35)
+        btn_carregar.pack(pady=10)
+        
+        # Atualizar lista de clientes
+        self.atualizar_lista_clientes()
     
     def criar_aba_itens(self):
         frame = self.tabview.tab("Itens do Orçamento")
@@ -241,9 +305,95 @@ class SistemaOrcamentos:
         
         self.atualizar_visualizacao()
     
+    def formatar_moeda(self, valor):
+        """Formata o valor no padrão brasileiro R$ 0,00"""
+        return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    
+    def salvar_cliente(self):
+        """Salva os dados do cliente em um arquivo JSON"""
+        cliente = {
+            'nome': self.cliente_nome_entry.get(),
+            'documento': self.cliente_doc_entry.get(),
+            'endereco': self.cliente_endereco_entry.get(),
+            'telefone': self.cliente_telefone_entry.get(),
+            'data_cadastro': datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+        }
+        
+        if not cliente['nome']:
+            messagebox.showwarning("Aviso", "Digite o nome do cliente")
+            return
+        
+        # Carregar clientes existentes
+        clientes = []
+        if os.path.exists('clientes.json'):
+            with open('clientes.json', 'r', encoding='utf-8') as f:
+                clientes = json.load(f)
+        
+        # Adicionar novo cliente
+        clientes.append(cliente)
+        
+        # Salvar
+        with open('clientes.json', 'w', encoding='utf-8') as f:
+            json.dump(clientes, f, ensure_ascii=False, indent=2)
+        
+        messagebox.showinfo("Sucesso", "Cliente salvo com sucesso!")
+        self.carregar_clientes()
+        self.atualizar_lista_clientes()
+    
+    def carregar_clientes(self):
+        """Carrega a lista de clientes do arquivo"""
+        if os.path.exists('clientes.json'):
+            try:
+                with open('clientes.json', 'r', encoding='utf-8') as f:
+                    self.clientes_salvos = json.load(f)
+            except:
+                self.clientes_salvos = []
+        else:
+            self.clientes_salvos = []
+    
+    def atualizar_lista_clientes(self):
+        """Atualiza a treeview com os clientes salvos"""
+        # Limpar treeview
+        for item in self.tree_clientes.get_children():
+            self.tree_clientes.delete(item)
+        
+        # Adicionar clientes
+        for cliente in self.clientes_salvos:
+            self.tree_clientes.insert('', 'end', values=(
+                cliente.get('nome', ''),
+                cliente.get('documento', ''),
+                cliente.get('telefone', ''),
+                cliente.get('endereco', '')
+            ))
+    
+    def carregar_cliente_selecionado(self):
+        """Carrega os dados do cliente selecionado na treeview"""
+        selecionado = self.tree_clientes.selection()
+        if selecionado:
+            index = self.tree_clientes.index(selecionado[0])
+            cliente = self.clientes_salvos[index]
+            
+            self.cliente_nome_entry.delete(0, 'end')
+            self.cliente_nome_entry.insert(0, cliente.get('nome', ''))
+            
+            self.cliente_doc_entry.delete(0, 'end')
+            self.cliente_doc_entry.insert(0, cliente.get('documento', ''))
+            
+            self.cliente_endereco_entry.delete(0, 'end')
+            self.cliente_endereco_entry.insert(0, cliente.get('endereco', ''))
+            
+            self.cliente_telefone_entry.delete(0, 'end')
+            self.cliente_telefone_entry.insert(0, cliente.get('telefone', ''))
+            
+            messagebox.showinfo("Sucesso", "Cliente carregado com sucesso!")
+        else:
+            messagebox.showwarning("Aviso", "Selecione um cliente para carregar")
+    
     def limpar_cliente(self):
         self.cliente_nome_entry.delete(0, 'end')
         self.cliente_doc_entry.delete(0, 'end')
+        self.cliente_endereco_entry.delete(0, 'end')
+        self.cliente_telefone_entry.delete(0, 'end')
         messagebox.showinfo("Info", "Campos do cliente limpos!")
     
     def limpar_todos_itens(self):
@@ -300,9 +450,9 @@ class SistemaOrcamentos:
         for item in self.itens:
             self.tree_itens.insert('', 'end', values=(
                 item.descricao,
-                f"R$ {item.preco:.2f}",
+                self.formatar_moeda(item.preco),
                 item.quantidade,
-                f"R$ {item.total:.2f}"
+                self.formatar_moeda(item.total)
             ))
         
         # Atualizar visualização se a aba estiver ativa
@@ -311,6 +461,8 @@ class SistemaOrcamentos:
     def atualizar_visualizacao(self):
         self.cliente_atual.nome = self.cliente_nome_entry.get()
         self.cliente_atual.documento = self.cliente_doc_entry.get()
+        self.cliente_atual.endereco = self.cliente_endereco_entry.get()
+        self.cliente_atual.telefone = self.cliente_telefone_entry.get()
         
         total_geral = sum(item.total for item in self.itens)
         
@@ -331,6 +483,8 @@ Endereço: {self.empresa.endereco if self.empresa.endereco else 'Não configurad
 CLIENTE:
 Nome: {self.cliente_atual.nome if self.cliente_atual.nome else 'Não informado'}
 CPF/CNPJ: {self.cliente_atual.documento if self.cliente_atual.documento else 'Não informado'}
+Endereço: {self.cliente_atual.endereco if self.cliente_atual.endereco else 'Não informado'}
+Telefone: {self.cliente_atual.telefone if self.cliente_atual.telefone else 'Não informado'}
 
 {'='*80}
 DATA: {datetime.now().strftime('%d/%m/%Y')}
@@ -346,11 +500,11 @@ ITENS DO ORÇAMENTO:
         else:
             for item in self.itens:
                 descricao = item.descricao[:47] + "..." if len(item.descricao) > 47 else item.descricao
-                visualizacao += f"{descricao:<50} R$ {item.preco:>10.2f}   {item.quantidade:>6}     R$ {item.total:>10.2f}\n"
+                visualizacao += f"{descricao:<50} {self.formatar_moeda(item.preco):>13}   {item.quantidade:>6}     {self.formatar_moeda(item.total):>13}\n"
         
         visualizacao += f"""
 {'-'*80}
-{'TOTAL GERAL':>60} R$ {total_geral:>10.2f}
+{'TOTAL GERAL':>60} {self.formatar_moeda(total_geral):>13}
 {'='*80}
 
 Observações:
@@ -491,6 +645,10 @@ Observações:
         c.drawString(left_margin + 10, y_position, f"Nome: {self.cliente_atual.nome if self.cliente_atual.nome else 'Não informado'}")
         y_position -= 15
         c.drawString(left_margin + 10, y_position, f"CPF/CNPJ: {self.cliente_atual.documento if self.cliente_atual.documento else 'Não informado'}")
+        y_position -= 15
+        c.drawString(left_margin + 10, y_position, f"Endereço: {self.cliente_atual.endereco if self.cliente_atual.endereco else 'Não informado'}")
+        y_position -= 15
+        c.drawString(left_margin + 10, y_position, f"Telefone: {self.cliente_atual.telefone if self.cliente_atual.telefone else 'Não informado'}")
         y_position -= 25
         
         # Data
@@ -517,9 +675,9 @@ Observações:
             
             descricao = item.descricao[:45] if len(item.descricao) > 45 else item.descricao
             c.drawString(left_margin, y_position, descricao)
-            c.drawString(left_margin + 300, y_position, f"R$ {item.preco:.2f}")
+            c.drawString(left_margin + 300, y_position, self.formatar_moeda(item.preco))
             c.drawString(left_margin + 400, y_position, str(item.quantidade))
-            c.drawString(left_margin + 450, y_position, f"R$ {item.total:.2f}")
+            c.drawString(left_margin + 450, y_position, self.formatar_moeda(item.total))
             y_position -= 15
             total_geral += item.total
         
@@ -535,7 +693,7 @@ Observações:
         c.drawString(left_margin + 350, y_position, "TOTAL GERAL:")
         c.setFont("Helvetica-Bold", 14)
         c.setFillColor(colors.red)
-        c.drawString(left_margin + 450, y_position, f"R$ {total_geral:,.2f}".replace(',', '.'))
+        c.drawString(left_margin + 450, y_position, self.formatar_moeda(total_geral))
         c.setFillColor(colors.black)
         y_position -= 40
         
